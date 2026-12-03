@@ -129,6 +129,16 @@ if (isModEnabled('variants')) {
  * Actions
  */
 
+// Toggle for the automatic VAT code restore (used when ajax is disabled, ajax_constantonoff() handles it otherwise)
+if ($action == 'set_PRODUCTVARIANTPRICEUPDATE_AUTO_VAT_CODE' || $action == 'del_PRODUCTVARIANTPRICEUPDATE_AUTO_VAT_CODE') {
+	$value = ($action == 'set_PRODUCTVARIANTPRICEUPDATE_AUTO_VAT_CODE') ? 1 : 0; // Store 0 rather than delete, so re-enabling the module does not reset it to 1
+	if (dolibarr_set_const($db, 'PRODUCTVARIANTPRICEUPDATE_AUTO_VAT_CODE', $value, 'chaine', 0, '', $conf->entity) > 0) {
+		setEventMessages($langs->trans("SetupSaved"), null, 'mesgs');
+	} else {
+		setEventMessages($langs->trans("Error"), null, 'errors');
+	}
+}
+
 if ($action == 'batch_update_variant_prices' && isModEnabled('variants')) {
 	require_once DOL_DOCUMENT_ROOT.'/variants/class/ProductCombination.class.php';
 	require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
@@ -625,7 +635,19 @@ if (isModEnabled('variants')) {
 	if (version_compare(DOL_VERSION, '22.0.0', '>=')) {
 		print info_admin($langs->trans("VariantVatFixedInCore", DOL_VERSION));
 	} elseif (getDolGlobalInt('MAIN_MODULE_PRODUCTVARIANTPRICEUPDATE_TRIGGERS')) {
-		print '<p>'.img_picto('', 'tick', 'class="pictofixedwidth"').$langs->trans("VariantVatAutoFixActive").'</p>';
+		print '<div class="div-table-responsive-no-min">';
+		print '<table class="noborder centpercent">';
+		print '<tr class="liste_titre">';
+		print '<td>'.$langs->trans("Parameter").'</td>';
+		print '<td class="right">'.$langs->trans("Value").'</td>';
+		print '</tr>';
+		print '<tr class="oddeven">';
+		print '<td>'.$langs->trans("VariantVatAutoFix").'</td>';
+		print '<td class="right">'.ajax_constantonoff('PRODUCTVARIANTPRICEUPDATE_AUTO_VAT_CODE', array(), $conf->entity, 0, 0, 0, 2, 0, 1).'</td>';
+		print '</tr>';
+		print '</table>';
+		print '</div>';
+		print '<br>';
 	} else {
 		print info_admin($langs->trans("VariantVatAutoFixNeedsReactivation"), 0, 0, 'warning');
 	}

@@ -66,6 +66,10 @@ class InterfaceProductVariantPriceUpdateTriggers extends DolibarrTriggers
 		if (!isModEnabled('productvariantpriceupdate') || !isModEnabled('variants')) {
 			return 0;
 		}
+		// Can be disabled from module setup
+		if (!getDolGlobalInt('PRODUCTVARIANTPRICEUPDATE_AUTO_VAT_CODE')) {
+			return 0;
+		}
 		// Fixed in core from Dolibarr 22.0
 		if (version_compare(DOL_VERSION, '22.0.0', '>=')) {
 			return 0;

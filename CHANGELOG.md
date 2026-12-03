@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added trigger restoring the parent VAT code on variants each time core updates them from their parent
   (variant creation, combination edit, parent product save, variant price updates). Dolibarr 20 and 21 only,
   fixed in core from Dolibarr 22.0. Disable and re-enable the module after upgrading to activate it.
+- Added setup option to enable/disable the automatic VAT code restore (enabled by default)
 
 ## [1.3.1] - 2026-07-02
 

@@ -69,13 +69,13 @@ ErrorAttributeValueNotFound = Attribute value ref "%s" not found for attribute "
 # VAT code sync
 #
 VariantVatSyncTool = Sync variant VAT from parent product
-VariantVatSyncHelp = Only needed on Dolibarr 20 and 21 (fixed in Dolibarr 22.0). On these versions, core does not copy the parent product VAT code to its variants (only the VAT rate), so the VAT rate is not preselected when a variant is added to a quote, order or invoice. The VAT code is cleared each time a variant is created or updated from its parent, including when the parent product is saved. This module restores it automatically, and this tool fixes existing variants in bulk (variants created before this module version, or before upgrading to Dolibarr 22): it copies VAT rate, VAT code, NPR and local taxes from each parent product to its variants. Variant prices (HT or TTC, according to their price base) are kept.
+VariantVatSyncHelp = Only needed on Dolibarr 20 and 21 (fixed in Dolibarr 22.0). On these versions, core does not copy the parent product VAT code to its variants (only the VAT rate), so the VAT rate is not preselected when a variant is added to a quote, order or invoice. The VAT code is cleared each time a variant is created or updated from its parent, including when the parent product is saved. This module restores it automatically when a variant is updated from its parent (option below), and this tool fixes existing variants in bulk (variants created before this module version, or before upgrading to Dolibarr 22): it copies VAT rate, VAT code, NPR and local taxes from each parent product to its variants. Variant prices (HT or TTC, according to their price base) are kept.
 NbVariantsVatMismatch = Variants with VAT different from parent product
 SyncVariantVatCodes = Sync variant VAT from parent
 VariantVatSynced = %s variant(s) VAT synced from parent
 VariantVatSyncErrors = %s error(s) occurred during VAT sync
 VariantVatSyncErrorProducts = Variants with errors:
 VariantVatAllInSync = All variants have the same VAT as their parent product
-VariantVatAutoFixActive = Automatic restore of the VAT code on variants is active
+VariantVatAutoFix = Automatically restore the parent VAT code when a variant is created or updated from its parent
 VariantVatAutoFixNeedsReactivation = Automatic restore of the VAT code on variants is not active yet: disable and re-enable this module to activate it
 VariantVatFixedInCore = Dolibarr %s already copies the parent VAT code to variants: this tool is only useful for variants created before upgrading
