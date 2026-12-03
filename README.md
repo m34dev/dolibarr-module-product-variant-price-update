@@ -8,7 +8,19 @@ Product Variant Price Update. Description of the module.
 - Run product variant price and weight updates from the product list
 - Run product variant price and weight updates from the product variant price card
 - Run product full or batch variant price and weight updates from module administration
-- Dolibarr 20/21: automatically restore the parent VAT code on variants (core bug fixed in Dolibarr 22.0), and sync existing variants VAT from module administration
+- Dolibarr 20/21: automatically restore the parent VAT code on product variants (see [Variant VAT code](#variant-vat-code-dolibarr-20-and-21))
+- Sync variant VAT from parent products in bulk from module administration
+
+## Variant VAT code (Dolibarr 20 and 21)
+
+On Dolibarr 20 and 21, core clears the VAT code of product variants each time they are created or updated from their parent product, including when the parent product is saved. Variants keep the parent VAT rate, but when your VAT rates use codes (VAT dictionary), the VAT rate is not preselected when a variant is added to a quote, order or invoice. This is fixed in Dolibarr 22.0.
+
+This module:
+
+- restores the parent VAT code automatically when a variant is updated from its parent (option in module setup, enabled by default)
+- provides a tool in module setup to sync VAT rate, VAT code, NPR and local taxes from parent products to existing variants in bulk, keeping variant prices
+
+After upgrading the module, disable and re-enable it to activate the automatic restore.
 
 ## Module installation
 
