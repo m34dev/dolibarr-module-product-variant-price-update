@@ -367,30 +367,32 @@ class ProductVariantPriceUpdate
 	}
 
 	/**
-	 * Restores the parent VAT code on a variant after ProductCombination::updateProperties().
+	 * Restores the parent VAT code on a variant after its price was updated from the parent.
 	 *
-	 * Lightweight counterpart of syncVariantVatFromParent(): updateProperties() already copies
-	 * the parent VAT rate, NPR and prices but (Dolibarr core bug, single price mode) clears the
-	 * VAT code. Only fills the code when it is empty and the variant has the same VAT rate as
-	 * the parent, so a VAT deliberately set differently on the variant is never overwritten.
-	 * Also fixes the price history row just logged by updatePrice().
+	 * Dolibarr core < 22.0 ProductCombination::updateProperties() copies the parent VAT rate,
+	 * NPR and prices to the variant but, in single price mode, calls Product::updatePrice()
+	 * without the parent default_vat_code, so the variant VAT code is cleared.
+	 * Called from the PRODUCT_PRICE_MODIFY trigger.
 	 *
-	 * @param	Product	$parent		Parent product (fetched)
-	 * @param	int		$childId	Variant product id
-	 * @return	int					1 if the code was restored, 0 if nothing to do, -1 on error
+	 * Only fills the code when it is empty and the variant has the same VAT rate as the parent,
+	 * so a VAT deliberately set differently on the variant is never overwritten. Also fixes the
+	 * price history row just logged by updatePrice(). Uses plain SQL updates (no trigger fired).
+	 *
+	 * @param	int		$childId			Variant product id
+	 * @param	string	$parentVatCode		Parent product default_vat_code
+	 * @param	float	$parentVatRate		Parent product tva_tx
+	 * @return	int							1 if the code was restored, 0 if nothing to do, -1 on error
 	 */
-	public function reapplyVariantVatCode(Product $parent, int $childId): int
+	public function reapplyVariantVatCode(int $childId, string $parentVatCode, float $parentVatRate): int
 	{
 		global $db;
 
-		$vatCode = (string) $parent->default_vat_code;
-		if ($vatCode === '' || $childId <= 0) {
+		if ($parentVatCode === '' || $childId <= 0) {
 			return 0;
 		}
-		$vatRate = (float) price2num($parent->tva_tx);
-		$bugSignature = " AND (default_vat_code IS NULL OR default_vat_code = '') AND tva_tx = ".$vatRate;
+		$bugSignature = " AND (default_vat_code IS NULL OR default_vat_code = '') AND tva_tx = ".((float) $parentVatRate);
 
-		$sql = "UPDATE ".$db->prefix()."product SET default_vat_code = '".$db->escape($vatCode)."'";
+		$sql = "UPDATE ".$db->prefix()."product SET default_vat_code = '".$db->escape($parentVatCode)."'";
 		$sql .= " WHERE rowid = ".((int) $childId).$bugSignature;
 		$resql = $db->query($sql);
 		if (!$resql) {
@@ -406,7 +408,7 @@ class ProductVariantPriceUpdate
 		$resql = $db->query("SELECT MAX(rowid) as maxid FROM ".$db->prefix()."product_price WHERE fk_product = ".((int) $childId));
 		$obj = $resql ? $db->fetch_object($resql) : null;
 		if ($obj && $obj->maxid) {
-			$sql = "UPDATE ".$db->prefix()."product_price SET default_vat_code = '".$db->escape($vatCode)."'";
+			$sql = "UPDATE ".$db->prefix()."product_price SET default_vat_code = '".$db->escape($parentVatCode)."'";
 			$sql .= " WHERE rowid = ".((int) $obj->maxid).$bugSignature;
 			if (!$db->query($sql)) {
 				dol_syslog(__METHOD__.' price history update failed: '.$db->lasterror(), LOG_WARNING);
