@@ -83,3 +83,18 @@ NbParentsInvalidVatCode = Produits parents avec un code TVA inconnu
 VariantVatInvalidParentCodes = %s produit(s) parent(s) ont un code TVA qui n'existe pas dans les taux de TVA de vente actifs de %s (Configuration > Dictionnaires > Taux de TVA ou de Taxes de Ventes) pour leur taux de TVA. Ce code TVA ne peut pas être sélectionné sur les lignes de devis, commandes et factures : il n'est donc pas recopié sur leurs variantes, et ces variantes sont ignorées par la synchronisation. Corrigez d'abord la TVA de ces produits parents (onglet Prix > « Mettre à jour la TVA ») : leurs variantes sont ensuite mises à jour automatiquement, ou avec cet outil.
 ErrorParentVatCodeNotFound = Le code TVA %s du produit parent %s n'existe pas dans les taux de TVA de vente actifs
 AndNMore = ... et %s de plus
+
+#
+# Définir la TVA des produits parents
+#
+SetVatOnParentProducts = Définir la TVA des produits parents
+SetVatOnParentProductsHelp = Applique le taux de TVA choisi (code TVA, NPR et taxes locales issus du dictionnaire des taux de TVA) aux produits parents, comme « Mettre à jour la TVA » de leur onglet Prix, et à toutes leurs variantes. Les prix des produits sont conservés (HT ou TTC, selon leur base de prix). Les prix des variantes sont recalculés depuis leur produit parent, comme lors de l'enregistrement d'un produit parent.
+SetVatScope = Produits parents
+SetVatScopeAll = Tous les produits parents (%s)
+SetVatScopeInvalid = Produits parents avec un code TVA inconnu (%s)
+SetVat = Définir la TVA
+ConfirmSetVatOnParentProducts = Appliquer la TVA <b>%s</b> à <b>%s</b> produit(s) parent(s) et leurs %s variante(s) ? Les prix des variantes sont recalculés depuis leur produit parent.
+SetVatNoParentProducts = Aucun produit parent à mettre à jour
+SetVatDone = TVA %s appliquée à %s produit(s) parent(s) et leurs variantes (%s avaient déjà cette TVA)
+SetVatErrors = %s erreur(s) lors de l'application de la TVA
+ErrorSetVatRateNotFound = Le taux de TVA « %s » n'est pas un taux de TVA de vente actif

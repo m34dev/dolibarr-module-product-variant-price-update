@@ -314,19 +314,40 @@ class ProductVariantPriceUpdate
 			'3' => (float) $parent->localtax2_tx,
 		);
 
+		return $this->applyVatToProduct($child, $user, $vatRate, $vatCode, $npr, $localtaxes);
+	}
+
+	/**
+	 * Sets the VAT (rate, VAT code, NPR and local taxes) of a product, keeping its prices
+	 * (HT or TTC according to each price base). Mirrors the "update_vat" action of core
+	 * product/price.php: Product::update() then Product::updatePrice() for each price level.
+	 * On a parent product, Product::update() also updates its variants (core behaviour).
+	 *
+	 * @param	Product	$product		Product (fetched)
+	 * @param	User	$user			User doing the update
+	 * @param	float	$vatRate		VAT rate
+	 * @param	string	$vatCode		VAT code ('' if none)
+	 * @param	int		$npr			NPR flag
+	 * @param	array{0:string,1:float,2:string,3:float}	$localtaxes	Local taxes: type1, rate1, type2, rate2
+	 * @return	int						>0 if OK, <0 if KO (error in $this->error / $this->errors)
+	 */
+	public function applyVatToProduct(Product $product, User $user, float $vatRate, string $vatCode, int $npr, array $localtaxes): int
+	{
+		global $db;
+
 		$db->begin();
 
-		$child->default_vat_code = $vatCode;
-		$child->tva_tx = $vatRate;
-		$child->tva_npr = $npr;
-		$child->localtax1_tx = $localtaxes['1'];
-		$child->localtax1_type = $localtaxes['0'];
-		$child->localtax2_tx = $localtaxes['3'];
-		$child->localtax2_type = $localtaxes['2'];
+		$product->default_vat_code = $vatCode;
+		$product->tva_tx = $vatRate;
+		$product->tva_npr = $npr;
+		$product->localtax1_tx = $localtaxes['1'];
+		$product->localtax1_type = $localtaxes['0'];
+		$product->localtax2_tx = $localtaxes['3'];
+		$product->localtax2_type = $localtaxes['2'];
 
-		if ($child->update($child->id, $user) <= 0) {
-			$this->error = $child->error;
-			$this->errors = $child->errors;
+		if ($product->update($product->id, $user) <= 0) {
+			$this->error = $product->error;
+			$this->errors = $product->errors;
 			$db->rollback();
 			return -1;
 		}
@@ -336,32 +357,32 @@ class ProductVariantPriceUpdate
 		if (getDolGlobalString('PRODUIT_MULTIPRICES') || getDolGlobalString('PRODUIT_CUSTOMER_PRICES_BY_QTY_MULTIPRICES') || getDolGlobalString('PRODUIT_CUSTOMER_PRICES_AND_MULTIPRICES')) {
 			$limit = getDolGlobalInt('PRODUIT_MULTIPRICES_LIMIT');
 			for ($i = 1; $i <= $limit; $i++) {
-				if (!isset($child->multiprices[$i]) || $child->multiprices[$i] === '' || $child->multiprices[$i] === null) {
+				if (!isset($product->multiprices[$i]) || $product->multiprices[$i] === '' || $product->multiprices[$i] === null) {
 					continue;
 				}
-				$baseType = (isset($child->multiprices_base_type[$i]) && $child->multiprices_base_type[$i] == 'TTC') ? 'TTC' : 'HT';
-				$price = (float) ($baseType == 'TTC' ? $child->multiprices_ttc[$i] : $child->multiprices[$i]);
-				$minPrice = (float) ($baseType == 'TTC' ? ($child->multiprices_min_ttc[$i] ?? 0) : ($child->multiprices_min[$i] ?? 0));
-				$priceByQty = empty($child->prices_by_qty[$i]) ? 0 : 1;
+				$baseType = (isset($product->multiprices_base_type[$i]) && $product->multiprices_base_type[$i] == 'TTC') ? 'TTC' : 'HT';
+				$price = (float) ($baseType == 'TTC' ? $product->multiprices_ttc[$i] : $product->multiprices[$i]);
+				$minPrice = (float) ($baseType == 'TTC' ? ($product->multiprices_min_ttc[$i] ?? 0) : ($product->multiprices_min[$i] ?? 0));
+				$priceByQty = empty($product->prices_by_qty[$i]) ? 0 : 1;
 
-				$ret = $child->updatePrice($price, $baseType, $user, $vatRate, $minPrice, $i, $npr, $priceByQty, 1, $localtaxes, $vatCode);
+				$ret = $product->updatePrice($price, $baseType, $user, $vatRate, $minPrice, $i, $npr, $priceByQty, 1, $localtaxes, $vatCode);
 				if ($ret < 0) {
-					$this->error = $child->error;
-					$this->errors = $child->errors;
+					$this->error = $product->error;
+					$this->errors = $product->errors;
 					$db->rollback();
 					return -1;
 				}
 			}
 		} else {
-			$baseType = ($child->price_base_type == 'TTC') ? 'TTC' : 'HT';
-			$price = (float) ($baseType == 'TTC' ? $child->price_ttc : $child->price);
-			$minPrice = (float) ($baseType == 'TTC' ? $child->price_min_ttc : $child->price_min);
-			$priceByQty = empty($child->price_by_qty) ? 0 : 1;
+			$baseType = ($product->price_base_type == 'TTC') ? 'TTC' : 'HT';
+			$price = (float) ($baseType == 'TTC' ? $product->price_ttc : $product->price);
+			$minPrice = (float) ($baseType == 'TTC' ? $product->price_min_ttc : $product->price_min);
+			$priceByQty = empty($product->price_by_qty) ? 0 : 1;
 
-			$ret = $child->updatePrice($price, $baseType, $user, $vatRate, $minPrice, 0, $npr, $priceByQty, 1, $localtaxes, $vatCode);
+			$ret = $product->updatePrice($price, $baseType, $user, $vatRate, $minPrice, 0, $npr, $priceByQty, 1, $localtaxes, $vatCode);
 			if ($ret < 0) {
-				$this->error = $child->error;
-				$this->errors = $child->errors;
+				$this->error = $product->error;
+				$this->errors = $product->errors;
 				$db->rollback();
 				return -1;
 			}
@@ -422,6 +443,109 @@ class ProductVariantPriceUpdate
 		}
 
 		return 1;
+	}
+
+	/**
+	 * Parses a VAT rate selected with Form::load_tva() (mode 1): '20', '20*', '20 (CODE)' or
+	 * '20* (CODE)', and reads NPR and local taxes from the matching VAT dictionary entry
+	 * (active sales rate of the company country), like the "update_vat" action of core
+	 * product/price.php.
+	 *
+	 * @param	string	$selection	Selected value
+	 * @return	array{rate:float,code:string,npr:int,localtaxes:array{0:string,1:float,2:string,3:float},label:string}|null	Null if no matching active sales VAT rate
+	 */
+	public function parseVatSelection(string $selection): ?array
+	{
+		global $db, $mysoc;
+
+		$selection = trim($selection);
+		$reg = array();
+		$vatCode = '';
+		$rateTxt = $selection;
+		if (preg_match('/\((.*)\)/', $selection, $reg)) {
+			$vatCode = trim($reg[1]);
+			$rateTxt = preg_replace('/\s*\(.*\)/', '', $selection);
+		}
+		$npr = (strpos($rateTxt, '*') !== false) ? 1 : 0;
+		$rateTxt = str_replace('*', '', $rateTxt);
+		if ($rateTxt === '' || !is_numeric(price2num($rateTxt))) {
+			return null;
+		}
+		$vatRate = (float) price2num($rateTxt);
+
+		$sql = "SELECT vt.recuperableonly, vt.localtax1, vt.localtax1_type, vt.localtax2, vt.localtax2_type";
+		$sql .= self::sqlVatCodeFromWhere("'".$db->escape($vatCode)."'", (string) $vatRate);
+		if ($vatCode === '') {
+			$sql .= " AND vt.recuperableonly = ".((int) $npr);
+		}
+		$resql = $db->query($sql);
+		if (!$resql) {
+			$this->error = $db->lasterror();
+			dol_syslog(__METHOD__.' '.$this->error, LOG_ERR);
+			return null;
+		}
+		$obj = $db->fetch_object($resql);
+		$db->free($resql);
+		if (!$obj) {
+			return null;
+		}
+
+		return array(
+			'rate' => $vatRate,
+			'code' => $vatCode,
+			'npr' => (int) $obj->recuperableonly,
+			'localtaxes' => array(
+				'0' => (string) $obj->localtax1_type,
+				'1' => (float) $obj->localtax1,
+				'2' => (string) $obj->localtax2_type,
+				'3' => (float) $obj->localtax2,
+			),
+			'label' => vatrate((string) $vatRate, true, (int) $obj->recuperableonly).($vatCode !== '' ? ' ('.$vatCode.')' : ''),
+		);
+	}
+
+	/**
+	 * Syncs the VAT of the variants of a parent product that differ from it
+	 * (see syncVariantVatFromParent()).
+	 *
+	 * @param	Product	$parent		Parent product (fetched)
+	 * @param	User	$user		User doing the update
+	 * @param	int		$nbSynced	Incremented with the number of variants synced
+	 * @return	int					Number of errors
+	 */
+	public function syncVariantsOfParent(Product $parent, User $user, int &$nbSynced): int
+	{
+		global $db;
+
+		$sql = 'SELECT pac.fk_product_child';
+		$sql .= ' FROM '.$db->prefix().'product_attribute_combination as pac';
+		$sql .= ' INNER JOIN '.$db->prefix().'product as p ON p.rowid = pac.fk_product_parent';
+		$sql .= ' INNER JOIN '.$db->prefix().'product as c ON c.rowid = pac.fk_product_child';
+		$sql .= self::sqlVatMismatchWhere();
+		$sql .= ' AND pac.fk_product_parent = '.((int) $parent->id);
+		$resql = $db->query($sql);
+		if (!$resql) {
+			$this->error = $db->lasterror();
+			dol_syslog(__METHOD__.' '.$this->error, LOG_ERR);
+			return 1;
+		}
+		$childIds = array();
+		while ($obj = $db->fetch_object($resql)) {
+			$childIds[] = (int) $obj->fk_product_child;
+		}
+		$db->free($resql);
+
+		$nbErrors = 0;
+		foreach ($childIds as $childId) {
+			$child = new Product($db);
+			if ($child->fetch($childId) <= 0 || $this->syncVariantVatFromParent($parent, $child, $user) < 0) {
+				dol_syslog(__METHOD__.' VAT sync failed for variant id='.$childId.' (parent id='.$parent->id.'): '.$this->error, LOG_ERR);
+				$nbErrors++;
+			} else {
+				$nbSynced++;
+			}
+		}
+		return $nbErrors;
 	}
 
 	/**

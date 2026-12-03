@@ -37,6 +37,7 @@ Available from Dolibarr's Tools > Import and Tools > Export:
 
 - Automatically restore the parent VAT code on product variants
 - Sync variant VAT from parent products in bulk from module setup
+- Set a VAT rate from the VAT dictionary on parent products and their variants in bulk from module setup
 
 See [below](#variant-vat-code-dolibarr-20-and-21) for details.
 
@@ -48,6 +49,7 @@ This module:
 
 - restores the parent VAT code automatically when a variant is updated from its parent (option in module setup, enabled by default)
 - provides a tool in module setup to sync VAT rate, VAT code, NPR and local taxes from parent products to existing variants in bulk, keeping variant prices
+- provides a tool in module setup to set a VAT rate from the VAT dictionary on all parent products, or only on those with an unknown VAT code, and on their variants (product prices are kept, variant prices are recalculated from their parent)
 - lists, in module setup, the parent products whose VAT code does not exist in the active sales VAT rates (deleted, disabled, purchase only or for another rate). Their VAT code is never copied to their variants: fix the VAT of these parent products first
 
 After upgrading the module, disable and re-enable it to activate the automatic restore.
