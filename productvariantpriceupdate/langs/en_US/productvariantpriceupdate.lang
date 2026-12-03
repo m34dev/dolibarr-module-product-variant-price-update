@@ -64,3 +64,37 @@ VariantProductLabel = Variant product label
 VariantProductPrice = Variant product price
 ErrorAttributeNotFound = Attribute ref "%s" not found
 ErrorAttributeValueNotFound = Attribute value ref "%s" not found for attribute "%s"
+
+#
+# VAT code sync
+#
+VariantVatSyncTool = Sync variant VAT from parent product
+VariantVatSyncHelp = Only needed on Dolibarr 20 and 21 (fixed in Dolibarr 22.0). On these versions, core does not copy the parent product VAT code to its variants (only the VAT rate), so the VAT rate is not preselected when a variant is added to a quote, order or invoice. The VAT code is cleared each time a variant is created or updated from its parent, including when the parent product is saved. This module restores it automatically when a variant is updated from its parent (option below), and this tool fixes existing variants in bulk (variants created before this module version, or before upgrading to Dolibarr 22): it copies VAT rate, VAT code, NPR and local taxes from each parent product to its variants. Variant prices (HT or TTC, according to their price base) are kept.
+NbVariantsVatMismatch = Variants with VAT different from parent product
+SyncVariantVatCodes = Sync variant VAT from parent
+VariantVatSynced = %s variant(s) VAT synced from parent
+VariantVatSyncErrors = %s error(s) occurred during VAT sync
+VariantVatSyncErrorProducts = Variants with errors:
+VariantVatAllInSync = All variants have the same VAT as their parent product
+VariantVatAutoFix = Automatically restore the parent VAT code when a variant is created or updated from its parent
+VariantVatAutoFixNeedsReactivation = Automatic restore of the VAT code on variants is not active yet: disable and re-enable this module to activate it
+VariantVatFixedInCore = Dolibarr %s already copies the parent VAT code to variants: this tool is only useful for variants created before upgrading
+NbParentsInvalidVatCode = Parent products with an unknown VAT code
+VariantVatInvalidParentCodes = %s parent product(s) have a VAT code that does not exist in the active sales VAT rates of %s (Setup > Dictionaries > VAT Rates or Sales Tax Rates), for their VAT rate. This VAT code cannot be selected on quote, order and invoice lines, so it is not copied to their variants and these variants are skipped by the sync. Fix the VAT of these parent products first (Prices tab > "Update VAT"): their variants are then updated automatically, or with this tool.
+ErrorParentVatCodeNotFound = VAT code %s of parent product %s does not exist in the active sales VAT rates
+AndNMore = ... and %s more
+
+#
+# Set VAT on parent products
+#
+SetVatOnParentProducts = Set VAT on parent products
+SetVatOnParentProductsHelp = Sets the selected VAT rate (VAT code, NPR and local taxes from the VAT dictionary) on parent products, as with "Update VAT" on their Prices tab, and on all their variants. Product prices are kept (HT or TTC, according to their price base). Variant prices are recalculated from their parent product, as when a parent product is saved.
+SetVatScope = Parent products
+SetVatScopeAll = All parent products (%s)
+SetVatScopeInvalid = Parent products with an unknown VAT code (%s)
+SetVat = Set VAT
+ConfirmSetVatOnParentProducts = Set VAT <b>%s</b> on <b>%s</b> parent product(s) and their %s variant(s)? Variant prices are recalculated from their parent product.
+SetVatNoParentProducts = No parent product to update
+SetVatDone = VAT %s set on %s parent product(s) and their variants (%s already had this VAT)
+SetVatErrors = %s error(s) occurred while setting the VAT
+ErrorSetVatRateNotFound = VAT rate "%s" is not an active sales VAT rate
