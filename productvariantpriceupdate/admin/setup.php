@@ -53,6 +53,7 @@ if (!$res) {
 // Libraries
 require_once DOL_DOCUMENT_ROOT."/core/lib/admin.lib.php";
 require_once '../lib/productvariantpriceupdate.lib.php';
+require_once '../class/productvariantpriceupdate.class.php';
 
 /**
  * @var Conf $conf
@@ -91,6 +92,16 @@ $continueBatchSize = null;
 $progressStart = 0;
 $progressEnd = 0;
 $progressTotal = 0;
+
+// VAT sync state
+$vatSyncBatchSize = max(1, (int) (GETPOSTISSET('vat_sync_batch_size') ? GETPOST('vat_sync_batch_size', 'int') : 100));
+$vatSyncLastId = max(0, (int) GETPOST('vat_sync_last_id', 'int'));
+$vatSyncRan = false;
+$vatSyncDone = false;
+$vatSyncNbUpdated = 0;
+$vatSyncNbErrors = 0;
+$vatSyncErrorProducts = [];
+$nbVatMismatch = 0;
 
 // Stats
 $nbParentProducts = 0;
@@ -294,6 +305,96 @@ if ($action == 'reprocess_error_products' && isModEnabled('variants')) {
 	}
 	if ($nbReprocessUpdated) {
 		setEventMessages($langs->trans("AllVariantPricesUpdated", $nbReprocessUpdated), null, 'mesgs');
+	}
+}
+
+if ($action == 'sync_variant_vat_codes' && isModEnabled('variants')) {
+	$pvpu = new ProductVariantPriceUpdate($db);
+	$parentCache = [];
+	$hasMoreRows = false;
+
+	$sql = 'SELECT pac.fk_product_parent, pac.fk_product_child';
+	$sql .= ' FROM '.MAIN_DB_PREFIX.'product_attribute_combination as pac';
+	$sql .= ' INNER JOIN '.MAIN_DB_PREFIX.'product as p ON p.rowid = pac.fk_product_parent';
+	$sql .= ' INNER JOIN '.MAIN_DB_PREFIX.'product as c ON c.rowid = pac.fk_product_child';
+	$sql .= ProductVariantPriceUpdate::sqlVatMismatchWhere();
+	$sql .= ' AND pac.fk_product_child > '.((int) $vatSyncLastId);
+	$sql .= ' ORDER BY pac.fk_product_child';
+	$sql .= ' LIMIT '.((int) $vatSyncBatchSize + 1); // One extra row tells us whether another batch is needed
+
+	$resql = $db->query($sql);
+	$rows = [];
+	if ($resql) {
+		while ($obj = $db->fetch_object($resql)) {
+			$rows[] = $obj;
+		}
+		$db->free($resql);
+		$hasMoreRows = (count($rows) > $vatSyncBatchSize);
+		$rows = array_slice($rows, 0, $vatSyncBatchSize);
+
+		foreach ($rows as $obj) {
+			$vatSyncLastId = (int) $obj->fk_product_child;
+
+			$parentId = (int) $obj->fk_product_parent;
+			if (!isset($parentCache[$parentId])) {
+				$parentCache[$parentId] = new Product($db);
+				if ($parentCache[$parentId]->fetch($parentId) <= 0) {
+					$parentCache[$parentId] = null;
+				}
+			}
+			$parent = $parentCache[$parentId];
+			if ($parent === null) {
+				dol_syslog('productvariantpriceupdate setup sync_vat: Failed to fetch parent product id='.$parentId, LOG_ERR);
+				$vatSyncNbErrors++;
+				continue;
+			}
+
+			$child = new Product($db);
+			if ($child->fetch((int) $obj->fk_product_child) <= 0) {
+				dol_syslog('productvariantpriceupdate setup sync_vat: Failed to fetch child product id='.$obj->fk_product_child, LOG_ERR);
+				$vatSyncNbErrors++;
+				continue;
+			}
+
+			if ($pvpu->syncVariantVatFromParent($parent, $child, $user) < 0) {
+				dol_syslog('productvariantpriceupdate setup sync_vat: failed for child id='.$child->id.' (parent id='.$parent->id.'): '.$pvpu->error.' '.implode(', ', $pvpu->errors), LOG_ERR);
+				$vatSyncNbErrors++;
+				$vatSyncErrorProducts[$child->id] = array('id' => $child->id, 'ref' => $child->ref, 'label' => $child->label);
+			} else {
+				$vatSyncNbUpdated++;
+			}
+		}
+	} else {
+		dol_syslog('productvariantpriceupdate setup sync_vat: SQL query failed: '.$db->lasterror(), LOG_ERR);
+		$vatSyncNbErrors++;
+	}
+
+	$vatSyncRan = true;
+	$vatSyncDone = !$hasMoreRows;
+
+	if ($vatSyncNbErrors) {
+		setEventMessages($langs->trans("VariantVatSyncErrors", $vatSyncNbErrors), null, 'errors');
+	}
+	if ($vatSyncNbUpdated) {
+		setEventMessages($langs->trans("VariantVatSynced", $vatSyncNbUpdated), null, 'mesgs');
+	}
+}
+
+// Count variants whose VAT differs from their parent (after actions, so the figure is up to date)
+if (isModEnabled('variants')) {
+	$sql = 'SELECT COUNT(pac.rowid) as nb';
+	$sql .= ' FROM '.MAIN_DB_PREFIX.'product_attribute_combination as pac';
+	$sql .= ' INNER JOIN '.MAIN_DB_PREFIX.'product as p ON p.rowid = pac.fk_product_parent';
+	$sql .= ' INNER JOIN '.MAIN_DB_PREFIX.'product as c ON c.rowid = pac.fk_product_child';
+	$sql .= ProductVariantPriceUpdate::sqlVatMismatchWhere();
+	$resql = $db->query($sql);
+	if ($resql) {
+		$obj = $db->fetch_object($resql);
+		if ($obj) {
+			$nbVatMismatch = (int) $obj->nb;
+		}
+	} else {
+		dol_syslog('productvariantpriceupdate setup sync_vat count: SQL query failed: '.$db->lasterror(), LOG_ERR);
 	}
 }
 
@@ -514,6 +615,64 @@ if (isModEnabled('variants')) {
 		print '<input type="number" id="batch_size" name="batch_size" value="50" min="1" style="width:80px;"> ';
 		print '<input type="submit" class="button" value="'.$langs->trans("BatchRun").'">';
 		print '</form>';
+	}
+
+	print '<br>';
+
+	// VAT code sync section
+	print load_fiche_titre($langs->trans("VariantVatSyncTool"), '', '');
+	print '<p class="opacitymedium">'.$langs->trans("VariantVatSyncHelp").'</p>';
+
+	print '<div class="div-table-responsive-no-min">';
+	print '<table class="noborder centpercent">';
+	print '<tr class="liste_titre">';
+	print '<td>'.$langs->trans("Statistic").'</td>';
+	print '<td class="right">'.$langs->trans("Value").'</td>';
+	print '</tr>';
+	print '<tr class="oddeven">';
+	print '<td>'.$langs->trans("NbVariantsVatMismatch").'</td>';
+	print '<td class="right"><strong>'.$nbVatMismatch.'</strong></td>';
+	print '</tr>';
+	print '</table>';
+	print '</div>';
+
+	if (!empty($vatSyncErrorProducts)) {
+		print '<p><strong>'.$langs->trans("VariantVatSyncErrorProducts").'</strong></p>';
+		print '<ul>';
+		foreach ($vatSyncErrorProducts as $prod) {
+			$url = DOL_URL_ROOT.'/product/price.php?id='.(int) $prod['id'];
+			print '<li><a href="'.dol_escape_htmltag($url).'" target="_blank" rel="noopener noreferrer">'.dol_escape_htmltag($prod['ref']);
+			if ($prod['label']) {
+				print ' — '.dol_escape_htmltag($prod['label']);
+			}
+			print '</a></li>';
+		}
+		print '</ul>';
+	}
+
+	if ($vatSyncRan && !$vatSyncDone) {
+		// Continue from the last processed variant: rows that failed are not retried in the same run
+		print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+		print '<input type="hidden" name="token" value="'.newToken().'">';
+		print '<input type="hidden" name="action" value="sync_variant_vat_codes">';
+		print '<input type="hidden" name="vat_sync_last_id" value="'.((int) $vatSyncLastId).'">';
+		print '<input type="hidden" name="vat_sync_batch_size" value="'.((int) $vatSyncBatchSize).'">';
+		print '<input type="submit" class="button" value="'.$langs->trans("BatchContinue").'">';
+		print '</form>';
+	} elseif ($nbVatMismatch > 0) {
+		if ($vatSyncRan) {
+			print '<p><strong>'.$langs->trans("BatchComplete").'</strong></p>';
+		}
+		print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'">';
+		print '<input type="hidden" name="token" value="'.newToken().'">';
+		print '<input type="hidden" name="action" value="sync_variant_vat_codes">';
+		print '<input type="hidden" name="vat_sync_last_id" value="0">';
+		print '<label for="vat_sync_batch_size">'.$langs->trans("BatchSize").'</label> ';
+		print '<input type="number" id="vat_sync_batch_size" name="vat_sync_batch_size" value="'.((int) $vatSyncBatchSize).'" min="1" style="width:80px;"> ';
+		print '<input type="submit" class="button" value="'.$langs->trans("SyncVariantVatCodes").'">';
+		print '</form>';
+	} else {
+		print '<p>'.img_picto('', 'tick', 'class="pictofixedwidth"').$langs->trans("VariantVatAllInSync").'</p>';
 	}
 } else {
 	print '<div class="warning">'.$langs->trans("WarningModuleNotEnabled", 'Variants').'</div>';

@@ -64,3 +64,15 @@ VariantProductLabel = Variant product label
 VariantProductPrice = Variant product price
 ErrorAttributeNotFound = Attribute ref "%s" not found
 ErrorAttributeValueNotFound = Attribute value ref "%s" not found for attribute "%s"
+
+#
+# VAT code sync
+#
+VariantVatSyncTool = Sync variant VAT from parent product
+VariantVatSyncHelp = Dolibarr core does not copy the parent product VAT code to its variants (only the VAT rate), so the VAT rate is not preselected when a variant is added to a quote, order or invoice. This tool copies VAT rate, VAT code, NPR and local taxes from each parent product to its variants. Variant prices (HT or TTC, according to their price base) are kept. Note: updating variant prices from the parent clears the VAT code again, so run this sync afterwards.
+NbVariantsVatMismatch = Variants with VAT different from parent product
+SyncVariantVatCodes = Sync variant VAT from parent
+VariantVatSynced = %s variant(s) VAT synced from parent
+VariantVatSyncErrors = %s error(s) occurred during VAT sync
+VariantVatSyncErrorProducts = Variants with errors:
+VariantVatAllInSync = All variants have the same VAT as their parent product

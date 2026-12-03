@@ -277,4 +277,109 @@ class ProductVariantPriceUpdate
 
 		return 1;
 	}
+
+	/**
+	 * Aligns the VAT settings (rate, VAT code, NPR flag and local taxes) of a variant (child)
+	 * product with those of its parent product, keeping the child's own prices.
+	 *
+	 * Works around Dolibarr core ProductCombination::updateProperties() which, when
+	 * multiprices are disabled, calls Product::updatePrice() without the parent's
+	 * default_vat_code: the variant ends up with the parent's VAT rate but an empty VAT code,
+	 * so the VAT rate is not preselected when the variant is added to a quote/order/invoice.
+	 *
+	 * Mirrors the "update_vat" action of core product/price.php.
+	 *
+	 * @param	Product	$parent		Parent product (fetched)
+	 * @param	Product	$child		Variant product (fetched)
+	 * @param	User	$user		User doing the update
+	 * @return	int					>0 if OK, <0 if KO (error in $this->error / $this->errors)
+	 */
+	public function syncVariantVatFromParent(Product $parent, Product $child, User $user): int
+	{
+		global $db;
+
+		$vatRate = (float) price2num($parent->tva_tx);
+		$vatCode = (string) $parent->default_vat_code;
+		$npr = (int) $parent->tva_npr;
+		$localtaxes = array(
+			'0' => (string) $parent->localtax1_type,
+			'1' => (float) $parent->localtax1_tx,
+			'2' => (string) $parent->localtax2_type,
+			'3' => (float) $parent->localtax2_tx,
+		);
+
+		$db->begin();
+
+		$child->default_vat_code = $vatCode;
+		$child->tva_tx = $vatRate;
+		$child->tva_npr = $npr;
+		$child->localtax1_tx = $localtaxes['1'];
+		$child->localtax1_type = $localtaxes['0'];
+		$child->localtax2_tx = $localtaxes['3'];
+		$child->localtax2_type = $localtaxes['2'];
+
+		if ($child->update($child->id, $user) <= 0) {
+			$this->error = $child->error;
+			$this->errors = $child->errors;
+			$db->rollback();
+			return -1;
+		}
+
+		// Re-save prices with the new VAT so price_ttc/price and the price history are consistent.
+		// ignore_autogen = 1: keep each level's existing price instead of regenerating them.
+		if (getDolGlobalString('PRODUIT_MULTIPRICES') || getDolGlobalString('PRODUIT_CUSTOMER_PRICES_BY_QTY_MULTIPRICES') || getDolGlobalString('PRODUIT_CUSTOMER_PRICES_AND_MULTIPRICES')) {
+			$limit = getDolGlobalInt('PRODUIT_MULTIPRICES_LIMIT');
+			for ($i = 1; $i <= $limit; $i++) {
+				if (!isset($child->multiprices[$i]) || $child->multiprices[$i] === '' || $child->multiprices[$i] === null) {
+					continue;
+				}
+				$baseType = (isset($child->multiprices_base_type[$i]) && $child->multiprices_base_type[$i] == 'TTC') ? 'TTC' : 'HT';
+				$price = (float) ($baseType == 'TTC' ? $child->multiprices_ttc[$i] : $child->multiprices[$i]);
+				$minPrice = (float) ($baseType == 'TTC' ? ($child->multiprices_min_ttc[$i] ?? 0) : ($child->multiprices_min[$i] ?? 0));
+				$priceByQty = empty($child->prices_by_qty[$i]) ? 0 : 1;
+
+				$ret = $child->updatePrice($price, $baseType, $user, $vatRate, $minPrice, $i, $npr, $priceByQty, 1, $localtaxes, $vatCode);
+				if ($ret < 0) {
+					$this->error = $child->error;
+					$this->errors = $child->errors;
+					$db->rollback();
+					return -1;
+				}
+			}
+		} else {
+			$baseType = ($child->price_base_type == 'TTC') ? 'TTC' : 'HT';
+			$price = (float) ($baseType == 'TTC' ? $child->price_ttc : $child->price);
+			$minPrice = (float) ($baseType == 'TTC' ? $child->price_min_ttc : $child->price_min);
+			$priceByQty = empty($child->price_by_qty) ? 0 : 1;
+
+			$ret = $child->updatePrice($price, $baseType, $user, $vatRate, $minPrice, 0, $npr, $priceByQty, 1, $localtaxes, $vatCode);
+			if ($ret < 0) {
+				$this->error = $child->error;
+				$this->errors = $child->errors;
+				$db->rollback();
+				return -1;
+			}
+		}
+
+		$db->commit();
+
+		return 1;
+	}
+
+	/**
+	 * Returns the SQL WHERE clause selecting variant combinations whose child product VAT
+	 * settings differ from the parent product. Expects aliases pac (combination),
+	 * p (parent product) and c (child product).
+	 *
+	 * @return	string
+	 */
+	public static function sqlVatMismatchWhere(): string
+	{
+		return " WHERE pac.entity IN (".getEntity('product').")"
+			." AND (COALESCE(p.default_vat_code, '') <> COALESCE(c.default_vat_code, '')"
+			." OR COALESCE(p.tva_tx, 0) <> COALESCE(c.tva_tx, 0)"
+			." OR COALESCE(p.recuperableonly, 0) <> COALESCE(c.recuperableonly, 0)"
+			." OR COALESCE(p.localtax1_tx, 0) <> COALESCE(c.localtax1_tx, 0)"
+			." OR COALESCE(p.localtax2_tx, 0) <> COALESCE(c.localtax2_tx, 0))";
+	}
 }

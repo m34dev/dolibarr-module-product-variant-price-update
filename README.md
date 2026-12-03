@@ -8,6 +8,7 @@ Product Variant Price Update. Description of the module.
 - Run product variant price and weight updates from the product list
 - Run product variant price and weight updates from the product variant price card
 - Run product full or batch variant price and weight updates from module administration
+- Sync variant VAT rate and VAT code from the parent product from module administration
 
 ## Module installation
 

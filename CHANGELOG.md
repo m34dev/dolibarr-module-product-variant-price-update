@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-03
+
+- Added setup tool to sync variant VAT rate, VAT code, NPR and local taxes from the parent product
+  (works around Dolibarr core not copying the parent VAT code to variants, which prevents the VAT
+  rate from being preselected on quote/order/invoice lines)
+
 ## [1.3.1] - 2026-07-02
 
 - Added product label to export
