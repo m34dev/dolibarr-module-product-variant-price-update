@@ -301,6 +301,12 @@ class ProductVariantPriceUpdate
 		$vatRate = (float) price2num($parent->tva_tx);
 		$vatCode = (string) $parent->default_vat_code;
 		$npr = (int) $parent->tva_npr;
+		if ($vatCode !== '' && !$this->isValidVatCode($vatCode, $vatRate)) {
+			global $langs;
+			$langs->load("productvariantpriceupdate@productvariantpriceupdate");
+			$this->error = $langs->trans("ErrorParentVatCodeNotFound", $vatCode, $parent->ref);
+			return -1;
+		}
 		$localtaxes = array(
 			'0' => (string) $parent->localtax1_type,
 			'1' => (float) $parent->localtax1_tx,
@@ -419,8 +425,85 @@ class ProductVariantPriceUpdate
 	}
 
 	/**
+	 * Returns an SQL EXISTS condition that is true when a VAT code can be selected on sales
+	 * document lines: an active VAT dictionary entry for the company country, with this code
+	 * and this rate, for sales (same criteria as Form::load_cache_vatrates() / load_tva()).
+	 *
+	 * @param	string	$codeExpr	SQL expression of the VAT code (column or escaped literal)
+	 * @param	string	$rateExpr	SQL expression of the VAT rate (column or numeric literal)
+	 * @return	string
+	 */
+	public static function sqlVatCodeExists(string $codeExpr, string $rateExpr): string
+	{
+		return "EXISTS (SELECT 1".self::sqlVatCodeFromWhere($codeExpr, $rateExpr).")";
+	}
+
+	/**
+	 * FROM and WHERE parts shared by sqlVatCodeExists() and isValidVatCode().
+	 *
+	 * @param	string	$codeExpr	SQL expression of the VAT code
+	 * @param	string	$rateExpr	SQL expression of the VAT rate
+	 * @return	string
+	 */
+	private static function sqlVatCodeFromWhere(string $codeExpr, string $rateExpr): string
+	{
+		global $db, $mysoc;
+
+		return " FROM ".$db->prefix()."c_tva as vt"
+			." INNER JOIN ".$db->prefix()."c_country as vc ON vc.rowid = vt.fk_pays"
+			." WHERE vc.code = '".$db->escape((string) $mysoc->country_code)."'"
+			." AND vt.active > 0"
+			." AND vt.entity IN (".getEntity('c_tva').")"
+			." AND (vt.type_vat <= 0 OR vt.type_vat = 1)"
+			." AND vt.code = ".$codeExpr
+			." AND ABS(vt.taux - ".$rateExpr.") < 0.0001";
+	}
+
+	/**
+	 * Checks that a VAT code can be selected on sales document lines (see sqlVatCodeExists()).
+	 *
+	 * @param	string	$vatCode	VAT code
+	 * @param	float	$vatRate	VAT rate
+	 * @return	bool				True if the code exists for this rate, false if not (or on SQL error)
+	 */
+	public function isValidVatCode(string $vatCode, float $vatRate): bool
+	{
+		global $db;
+
+		$resql = $db->query("SELECT COUNT(vt.rowid) as nb".self::sqlVatCodeFromWhere("'".$db->escape($vatCode)."'", (string) ((float) $vatRate)));
+		if (!$resql) {
+			$this->error = $db->lasterror();
+			dol_syslog(__METHOD__.' '.$this->error, LOG_ERR);
+			return false;
+		}
+		$obj = $db->fetch_object($resql);
+		return ($obj && (int) $obj->nb > 0);
+	}
+
+	/**
+	 * Returns the SQL listing parent products (with variants) whose VAT code cannot be selected
+	 * on sales document lines. Variants of these parents are not synced.
+	 *
+	 * @return	string
+	 */
+	public static function sqlParentsWithInvalidVatCode(): string
+	{
+		global $db;
+
+		$sql = "SELECT p.rowid, p.ref, p.label, p.tva_tx, p.default_vat_code, COUNT(pac.rowid) as nb_variants";
+		$sql .= " FROM ".$db->prefix()."product_attribute_combination as pac";
+		$sql .= " INNER JOIN ".$db->prefix()."product as p ON p.rowid = pac.fk_product_parent";
+		$sql .= " WHERE pac.entity IN (".getEntity('product').")";
+		$sql .= " AND COALESCE(p.default_vat_code, '') <> ''";
+		$sql .= " AND NOT ".self::sqlVatCodeExists('p.default_vat_code', 'p.tva_tx');
+		$sql .= " GROUP BY p.rowid, p.ref, p.label, p.tva_tx, p.default_vat_code";
+		$sql .= " ORDER BY p.ref";
+		return $sql;
+	}
+
+	/**
 	 * Returns the SQL WHERE clause selecting variant combinations whose child product VAT
-	 * settings differ from the parent product. Expects aliases pac (combination),
+	 * settings differ from the parent product, excluding parents with an invalid VAT code. Expects aliases pac (combination),
 	 * p (parent product) and c (child product).
 	 *
 	 * @return	string
@@ -432,6 +515,8 @@ class ProductVariantPriceUpdate
 			." OR COALESCE(p.tva_tx, 0) <> COALESCE(c.tva_tx, 0)"
 			." OR COALESCE(p.recuperableonly, 0) <> COALESCE(c.recuperableonly, 0)"
 			." OR COALESCE(p.localtax1_tx, 0) <> COALESCE(c.localtax1_tx, 0)"
-			." OR COALESCE(p.localtax2_tx, 0) <> COALESCE(c.localtax2_tx, 0))";
+			." OR COALESCE(p.localtax2_tx, 0) <> COALESCE(c.localtax2_tx, 0))"
+			// Never propagate a parent VAT code that cannot be selected on document lines
+			." AND (COALESCE(p.default_vat_code, '') = '' OR ".self::sqlVatCodeExists('p.default_vat_code', 'p.tva_tx').")";
 	}
 }

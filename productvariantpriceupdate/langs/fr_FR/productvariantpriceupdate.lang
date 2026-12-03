@@ -79,3 +79,7 @@ VariantVatAllInSync = Toutes les variantes ont la même TVA que leur produit par
 VariantVatAutoFix = Rétablir automatiquement le code TVA du parent lors de la création ou mise à jour d'une variante depuis son parent
 VariantVatAutoFixNeedsReactivation = Le rétablissement automatique du code TVA des variantes n'est pas encore actif : désactivez puis réactivez ce module pour l'activer
 VariantVatFixedInCore = Dolibarr %s recopie déjà le code TVA du parent sur les variantes : cet outil n'est utile que pour les variantes créées avant la mise à jour
+NbParentsInvalidVatCode = Produits parents avec un code TVA inconnu
+VariantVatInvalidParentCodes = %s produit(s) parent(s) ont un code TVA qui n'existe pas dans les taux de TVA de vente actifs de %s (Configuration > Dictionnaires > Taux de TVA ou de Taxes de Ventes) pour leur taux de TVA. Ce code TVA ne peut pas être sélectionné sur les lignes de devis, commandes et factures : il n'est donc pas recopié sur leurs variantes, et ces variantes sont ignorées par la synchronisation. Corrigez d'abord la TVA de ces produits parents (onglet Prix > « Mettre à jour la TVA ») : leurs variantes sont ensuite mises à jour automatiquement, ou avec cet outil.
+ErrorParentVatCodeNotFound = Le code TVA %s du produit parent %s n'existe pas dans les taux de TVA de vente actifs
+AndNMore = ... et %s de plus

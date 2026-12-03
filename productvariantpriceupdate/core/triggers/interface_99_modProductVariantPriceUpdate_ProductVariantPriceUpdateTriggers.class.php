@@ -98,6 +98,11 @@ class InterfaceProductVariantPriceUpdateTriggers extends DolibarrTriggers
 
 		dol_include_once('/productvariantpriceupdate/class/productvariantpriceupdate.class.php');
 		$pvpu = new ProductVariantPriceUpdate($this->db);
+		// Do not copy a parent VAT code that cannot be selected on document lines (deleted, disabled, other rate...)
+		if (!$pvpu->isValidVatCode((string) $parent->default_vat_code, (float) $parent->tva_tx)) {
+			dol_syslog("Trigger '".$this->name."': parent VAT code ".$parent->default_vat_code." of variant id=".$object->id." does not exist in active VAT rates, not copied", LOG_WARNING);
+			return 0;
+		}
 		$result = $pvpu->reapplyVariantVatCode((int) $object->id, (string) $parent->default_vat_code, (float) $parent->tva_tx);
 		if ($result > 0) {
 			dol_syslog("Trigger '".$this->name."' for action '".$action."': restored VAT code ".$parent->default_vat_code." on variant id=".$object->id);

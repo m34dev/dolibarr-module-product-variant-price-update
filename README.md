@@ -48,6 +48,7 @@ This module:
 
 - restores the parent VAT code automatically when a variant is updated from its parent (option in module setup, enabled by default)
 - provides a tool in module setup to sync VAT rate, VAT code, NPR and local taxes from parent products to existing variants in bulk, keeping variant prices
+- lists, in module setup, the parent products whose VAT code does not exist in the active sales VAT rates (deleted, disabled, purchase only or for another rate). Their VAT code is never copied to their variants: fix the VAT of these parent products first
 
 After upgrading the module, disable and re-enable it to activate the automatic restore.
 

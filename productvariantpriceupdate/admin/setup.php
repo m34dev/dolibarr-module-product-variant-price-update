@@ -59,6 +59,7 @@ require_once '../class/productvariantpriceupdate.class.php';
  * @var Conf $conf
  * @var DoliDB $db
  * @var HookManager $hookmanager
+ * @var Societe $mysoc
  * @var Translate $langs
  * @var User $user
  */
@@ -102,6 +103,8 @@ $vatSyncNbUpdated = 0;
 $vatSyncNbErrors = 0;
 $vatSyncErrorProducts = [];
 $nbVatMismatch = 0;
+$invalidVatParents = [];
+$nbInvalidVatParents = 0;
 
 // Stats
 $nbParentProducts = 0;
@@ -406,6 +409,20 @@ if (isModEnabled('variants')) {
 	} else {
 		dol_syslog('productvariantpriceupdate setup sync_vat count: SQL query failed: '.$db->lasterror(), LOG_ERR);
 	}
+
+	// Pre-check: parent products whose VAT code cannot be selected on document lines (their variants are not synced)
+	$resql = $db->query(ProductVariantPriceUpdate::sqlParentsWithInvalidVatCode());
+	if ($resql) {
+		while ($obj = $db->fetch_object($resql)) {
+			$nbInvalidVatParents++;
+			if (count($invalidVatParents) < 100) {
+				$invalidVatParents[] = $obj;
+			}
+		}
+		$db->free($resql);
+	} else {
+		dol_syslog('productvariantpriceupdate setup invalid VAT code check: SQL query failed: '.$db->lasterror(), LOG_ERR);
+	}
 }
 
 /*
@@ -662,8 +679,42 @@ if (isModEnabled('variants')) {
 	print '<td>'.$langs->trans("NbVariantsVatMismatch").'</td>';
 	print '<td class="right"><strong>'.$nbVatMismatch.'</strong></td>';
 	print '</tr>';
+	print '<tr class="oddeven">';
+	print '<td>'.$langs->trans("NbParentsInvalidVatCode").'</td>';
+	print '<td class="right"><strong'.($nbInvalidVatParents ? ' class="error"' : '').'>'.$nbInvalidVatParents.'</strong></td>';
+	print '</tr>';
 	print '</table>';
 	print '</div>';
+
+	if ($nbInvalidVatParents > 0) {
+		print '<br>';
+		print info_admin($langs->trans("VariantVatInvalidParentCodes", $nbInvalidVatParents, ($mysoc->country ? $mysoc->country : $mysoc->country_code)), 0, 0, 'warning');
+		print '<div class="div-table-responsive-no-min">';
+		print '<table class="noborder centpercent">';
+		print '<tr class="liste_titre">';
+		print '<td>'.$langs->trans("ParentProductRef").'</td>';
+		print '<td>'.$langs->trans("Label").'</td>';
+		print '<td class="right">'.$langs->trans("VATRate").'</td>';
+		print '<td>'.$langs->trans("VATCode").'</td>';
+		print '<td class="right">'.$langs->trans("Variants").'</td>';
+		print '</tr>';
+		foreach ($invalidVatParents as $obj) {
+			$url = DOL_URL_ROOT.'/product/price.php?id='.(int) $obj->rowid;
+			print '<tr class="oddeven">';
+			print '<td><a href="'.dol_escape_htmltag($url).'" target="_blank" rel="noopener noreferrer">'.img_picto('', 'product', 'class="pictofixedwidth"').dol_escape_htmltag($obj->ref).'</a></td>';
+			print '<td>'.dol_escape_htmltag($obj->label).'</td>';
+			print '<td class="right">'.vatrate($obj->tva_tx, true).'</td>';
+			print '<td><span class="error">'.dol_escape_htmltag($obj->default_vat_code).'</span></td>';
+			print '<td class="right">'.((int) $obj->nb_variants).'</td>';
+			print '</tr>';
+		}
+		if ($nbInvalidVatParents > count($invalidVatParents)) {
+			print '<tr class="oddeven"><td colspan="5" class="opacitymedium">'.$langs->trans("AndNMore", $nbInvalidVatParents - count($invalidVatParents)).'</td></tr>';
+		}
+		print '</table>';
+		print '</div>';
+		print '<br>';
+	}
 
 	if (!empty($vatSyncErrorProducts)) {
 		print '<p><strong>'.$langs->trans("VariantVatSyncErrorProducts").'</strong></p>';
@@ -700,7 +751,7 @@ if (isModEnabled('variants')) {
 		print '<input type="number" id="vat_sync_batch_size" name="vat_sync_batch_size" value="'.((int) $vatSyncBatchSize).'" min="1" style="width:80px;"> ';
 		print '<input type="submit" class="button" value="'.$langs->trans("SyncVariantVatCodes").'">';
 		print '</form>';
-	} else {
+	} elseif ($nbInvalidVatParents == 0) {
 		print '<p>'.img_picto('', 'tick', 'class="pictofixedwidth"').$langs->trans("VariantVatAllInSync").'</p>';
 	}
 } else {
