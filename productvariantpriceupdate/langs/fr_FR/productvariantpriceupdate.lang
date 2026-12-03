@@ -69,7 +69,7 @@ ErrorAttributeValueNotFound = Valeur d'attribut ref "%s" introuvable pour l'attr
 # Synchronisation code TVA
 #
 VariantVatSyncTool = Synchroniser la TVA des variantes depuis le produit parent
-VariantVatSyncHelp = Le cœur de Dolibarr ne recopie pas le code TVA du produit parent sur ses variantes (seulement le taux), le taux de TVA n'est donc pas présélectionné lors de l'ajout d'une variante sur un devis, une commande ou une facture. Cet outil recopie le taux de TVA, le code TVA, le NPR et les taxes locales de chaque produit parent sur ses variantes. Les prix des variantes (HT ou TTC, selon leur base de prix) sont conservés. Remarque : l'actualisation des prix des variantes depuis le parent efface à nouveau le code TVA, lancez donc cette synchronisation ensuite.
+VariantVatSyncHelp = Le cœur de Dolibarr ne recopie pas le code TVA du produit parent sur ses variantes (seulement le taux), le taux de TVA n'est donc pas présélectionné lors de l'ajout d'une variante sur un devis, une commande ou une facture. Cet outil recopie le taux de TVA, le code TVA, le NPR et les taxes locales de chaque produit parent sur ses variantes. Les prix des variantes (HT ou TTC, selon leur base de prix) sont conservés. Les actualisations de prix des variantes faites par ce module réappliquent automatiquement le code TVA, mais les actions du cœur qui mettent à jour les variantes depuis leur parent (par exemple l'enregistrement de la fiche du produit parent) l'effacent toujours.
 NbVariantsVatMismatch = Variantes dont la TVA diffère du produit parent
 SyncVariantVatCodes = Synchroniser la TVA des variantes depuis le parent
 VariantVatSynced = TVA de %s variante(s) synchronisée depuis le parent

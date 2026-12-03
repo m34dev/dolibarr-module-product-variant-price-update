@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added setup tool to sync variant VAT rate, VAT code, NPR and local taxes from the parent product
   (works around Dolibarr core not copying the parent VAT code to variants, which prevents the VAT
   rate from being preselected on quote/order/invoice lines)
+- Variant price updates (setup, product list mass action, variant price card) now re-apply the parent VAT code
 
 ## [1.3.1] - 2026-07-02
 

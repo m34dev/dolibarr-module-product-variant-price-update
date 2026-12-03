@@ -367,6 +367,56 @@ class ProductVariantPriceUpdate
 	}
 
 	/**
+	 * Restores the parent VAT code on a variant after ProductCombination::updateProperties().
+	 *
+	 * Lightweight counterpart of syncVariantVatFromParent(): updateProperties() already copies
+	 * the parent VAT rate, NPR and prices but (Dolibarr core bug, single price mode) clears the
+	 * VAT code. Only fills the code when it is empty and the variant has the same VAT rate as
+	 * the parent, so a VAT deliberately set differently on the variant is never overwritten.
+	 * Also fixes the price history row just logged by updatePrice().
+	 *
+	 * @param	Product	$parent		Parent product (fetched)
+	 * @param	int		$childId	Variant product id
+	 * @return	int					1 if the code was restored, 0 if nothing to do, -1 on error
+	 */
+	public function reapplyVariantVatCode(Product $parent, int $childId): int
+	{
+		global $db;
+
+		$vatCode = (string) $parent->default_vat_code;
+		if ($vatCode === '' || $childId <= 0) {
+			return 0;
+		}
+		$vatRate = (float) price2num($parent->tva_tx);
+		$bugSignature = " AND (default_vat_code IS NULL OR default_vat_code = '') AND tva_tx = ".$vatRate;
+
+		$sql = "UPDATE ".$db->prefix()."product SET default_vat_code = '".$db->escape($vatCode)."'";
+		$sql .= " WHERE rowid = ".((int) $childId).$bugSignature;
+		$resql = $db->query($sql);
+		if (!$resql) {
+			$this->error = $db->lasterror();
+			dol_syslog(__METHOD__.' '.$this->error, LOG_ERR);
+			return -1;
+		}
+		if ($db->affected_rows($resql) <= 0) {
+			return 0;
+		}
+
+		// Latest price history row, logged by updatePrice() with an empty VAT code
+		$resql = $db->query("SELECT MAX(rowid) as maxid FROM ".$db->prefix()."product_price WHERE fk_product = ".((int) $childId));
+		$obj = $resql ? $db->fetch_object($resql) : null;
+		if ($obj && $obj->maxid) {
+			$sql = "UPDATE ".$db->prefix()."product_price SET default_vat_code = '".$db->escape($vatCode)."'";
+			$sql .= " WHERE rowid = ".((int) $obj->maxid).$bugSignature;
+			if (!$db->query($sql)) {
+				dol_syslog(__METHOD__.' price history update failed: '.$db->lasterror(), LOG_WARNING);
+			}
+		}
+
+		return 1;
+	}
+
+	/**
 	 * Returns the SQL WHERE clause selecting variant combinations whose child product VAT
 	 * settings differ from the parent product. Expects aliases pac (combination),
 	 * p (parent product) and c (child product).

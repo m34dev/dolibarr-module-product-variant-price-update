@@ -135,6 +135,12 @@ class ActionsProductVariantPriceUpdate
 						setEventMessages($comb->error, $comb->errors, 'errors');
 						return -1;
 					}
+					// Work around Dolibarr core clearing the VAT code of the variant
+					$pvpu = new ProductVariantPriceUpdate($db);
+					if ($pvpu->reapplyVariantVatCode($parent, (int) $object->id) < 0) {
+						setEventMessages($pvpu->error, null, 'errors');
+						return -1;
+					}
 					setEventMessages($langs->trans("VariantPriceUpdatedFromParent"), null, 'mesgs');
 				}
 			}
@@ -432,6 +438,7 @@ class ActionsProductVariantPriceUpdate
 
 		$error = 0;
 		$nbUpdated = 0;
+		$pvpu = new ProductVariantPriceUpdate($db);
 
 		foreach ($parameters['toselect'] as $productId) {
 			$parent = new Product($db);
@@ -458,6 +465,10 @@ class ActionsProductVariantPriceUpdate
 					dol_syslog(__METHOD__.' updateProperties failed for combination id='.$currcomb->id.' (parent id='.$parent->id.'): '.$currcomb->error, LOG_ERR);
 					$this->errors[] = $currcomb->error;
 					$this->errors = array_merge($this->errors, $currcomb->errors ?? array());
+					$error++;
+				} elseif ($pvpu->reapplyVariantVatCode($parent, (int) $currcomb->fk_product_child) < 0) {
+					// Work around Dolibarr core clearing the VAT code of the variant
+					$this->errors[] = $pvpu->error;
 					$error++;
 				} else {
 					$nbUpdated++;

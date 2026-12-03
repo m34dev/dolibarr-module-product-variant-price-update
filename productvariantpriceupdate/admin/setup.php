@@ -129,6 +129,8 @@ if (isModEnabled('variants')) {
  * Actions
  */
 
+$pvpu = new ProductVariantPriceUpdate($db);
+
 if ($action == 'batch_update_variant_prices' && isModEnabled('variants')) {
 	require_once DOL_DOCUMENT_ROOT.'/variants/class/ProductCombination.class.php';
 	require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
@@ -167,6 +169,10 @@ if ($action == 'batch_update_variant_prices' && isModEnabled('variants')) {
 				}
 				if ($updateResult < 0) {
 					dol_syslog('productvariantpriceupdate setup batch_update: updateProperties failed for combination id='.$currcomb->id.' (parent id='.$parent->id.'): '.$currcomb->error, LOG_ERR);
+					$batchNbErrors++;
+					$batchErrorProducts[$parent->id] = array('id' => $parent->id, 'ref' => $parent->ref, 'label' => $parent->label);
+				} elseif ($pvpu->reapplyVariantVatCode($parent, (int) $currcomb->fk_product_child) < 0) {
+					dol_syslog('productvariantpriceupdate setup batch_update: VAT code re-apply failed for combination id='.$currcomb->id.' (parent id='.$parent->id.'): '.$pvpu->error, LOG_ERR);
 					$batchNbErrors++;
 					$batchErrorProducts[$parent->id] = array('id' => $parent->id, 'ref' => $parent->ref, 'label' => $parent->label);
 				} else {
@@ -228,6 +234,10 @@ if ($action == 'update_all_variant_prices' && isModEnabled('variants')) {
 				}
 				if ($updateResult < 0) {
 					dol_syslog('productvariantpriceupdate setup update_all: updateProperties failed for combination id='.$currcomb->id.' (parent id='.$parent->id.'): '.$currcomb->error, LOG_ERR);
+					$nbErrors++;
+					$errorProducts[$parent->id] = array('id' => $parent->id, 'ref' => $parent->ref, 'label' => $parent->label);
+				} elseif ($pvpu->reapplyVariantVatCode($parent, (int) $currcomb->fk_product_child) < 0) {
+					dol_syslog('productvariantpriceupdate setup update_all: VAT code re-apply failed for combination id='.$currcomb->id.' (parent id='.$parent->id.'): '.$pvpu->error, LOG_ERR);
 					$nbErrors++;
 					$errorProducts[$parent->id] = array('id' => $parent->id, 'ref' => $parent->ref, 'label' => $parent->label);
 				} else {
@@ -294,6 +304,10 @@ if ($action == 'reprocess_error_products' && isModEnabled('variants')) {
 				dol_syslog('productvariantpriceupdate setup reprocess: updateProperties failed for combination id='.$currcomb->id.' (parent id='.$parent->id.'): '.$currcomb->error, LOG_ERR);
 				$nbReprocessErrors++;
 				$errorProducts[$parent->id] = array('id' => $parent->id, 'ref' => $parent->ref, 'label' => $parent->label);
+			} elseif ($pvpu->reapplyVariantVatCode($parent, (int) $currcomb->fk_product_child) < 0) {
+				dol_syslog('productvariantpriceupdate setup reprocess: VAT code re-apply failed for combination id='.$currcomb->id.' (parent id='.$parent->id.'): '.$pvpu->error, LOG_ERR);
+				$nbReprocessErrors++;
+				$errorProducts[$parent->id] = array('id' => $parent->id, 'ref' => $parent->ref, 'label' => $parent->label);
 			} else {
 				$nbReprocessUpdated++;
 			}
@@ -309,7 +323,6 @@ if ($action == 'reprocess_error_products' && isModEnabled('variants')) {
 }
 
 if ($action == 'sync_variant_vat_codes' && isModEnabled('variants')) {
-	$pvpu = new ProductVariantPriceUpdate($db);
 	$parentCache = [];
 	$hasMoreRows = false;
 
